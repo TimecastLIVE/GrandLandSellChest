@@ -1,0 +1,19 @@
+# GrandLandSellChest Configuration
+# Upfront purchase price per Auto-Sell Chest
+chest-price: 50000.0
+
+# Convenience fee taken from shop sell value (0.15 = 15% fee, pays 85%)
+convenience-fee: 0.15
+
+# Daily sweep time in 24-hour server local time (HH:mm)
+# Runs 5 minutes before midnight property taxes (00:00) so farm earnings help cover taxes
+daily-sell-time: "23:55"
+
+# Default placed chest cap if no grandlandsellchest.limit.<N> permission is set
+default-limit: 2
+
+# If false, briefly reads each chest's chunk for 1 tick at daily-sell-time (never acts as a chunk loader).
+# If true, skips chests whose chunk is not already loaded at daily-sell-time.
+only-loaded-chunks: false
+
+currency-symbol: "⛃"

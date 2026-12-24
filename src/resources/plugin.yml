@@ -1,0 +1,30 @@
+name: GrandLandSellChest
+version: 1.0.0
+main: com.grandland.sellchest.GrandLandSellChestPlugin
+api-version: '1.21'
+depend:
+  - Vault
+softdepend:
+  - EconomyShopGUI-Premium
+  - EconomyShopGUI
+  - GriefDefender
+description: Daily Auto-Sell Chests for Industrialist+ hooking EconomyShopGUI-Premium Dynamic Pricing
+author: GrandLand
+commands:
+  sellchest:
+    description: Purchase and manage Auto-Sell Chests
+    usage: /sellchest [buy|status|list|help]
+    aliases: [autosell, sellchests]
+permissions:
+  grandlandsellchest.use:
+    description: Purchase, place, and manage Auto-Sell Chests
+    default: false
+  grandlandsellchest.limit.2:
+    description: Allow up to 2 placed Auto-Sell Chests
+    default: false
+  grandlandsellchest.limit.4:
+    description: Allow up to 4 placed Auto-Sell Chests
+    default: false
+  grandlandsellchest.admin:
+    description: Admin commands for GrandLandSellChest
+    default: op
