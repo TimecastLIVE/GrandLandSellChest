@@ -1,4 +1,4 @@
-# GrandLandSellChest
+# GrandLandSellChest (`v1.0.0`)
 
 Daily Auto-Sell Chest plugin for Paper servers (pure Java 17 / Paper API + Vault, zero NMS) with reflection hooks into **EconomyShopGUI-Premium** (`EconomyShopGUIHook`).
 
