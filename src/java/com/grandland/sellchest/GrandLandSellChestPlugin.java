@@ -237,6 +237,8 @@ public final class GrandLandSellChestPlugin extends JavaPlugin implements Listen
 
             double chestEarned = 0.0;
             int chestItems = 0;
+            Map<String, Integer> chestItemQtys = new LinkedHashMap<>();
+            Map<String, Double> chestItemPayouts = new LinkedHashMap<>();
 
             for (int slot = 0; slot < inv.getSize(); slot++) {
                 ItemStack stack = inv.getItem(slot);
@@ -246,9 +248,12 @@ public final class GrandLandSellChestPlugin extends JavaPlugin implements Listen
 
                 SlotSale sale = evaluateAndSellSlot(owner, stack);
                 if (sale != null && sale.payout > 0.0) {
+                    String itemLabel = prettyMaterialName(stack.getType());
                     inv.setItem(slot, null);
                     chestEarned += sale.payout;
                     chestItems += sale.amount;
+                    chestItemQtys.merge(itemLabel, sale.amount, Integer::sum);
+                    chestItemPayouts.merge(itemLabel, sale.payout, Double::sum);
                 }
             }
 
@@ -262,6 +267,12 @@ public final class GrandLandSellChestPlugin extends JavaPlugin implements Listen
                 ownerRes.earned = round2(ownerRes.earned + rounded);
                 ownerRes.items += chestItems;
                 ownerRes.chests++;
+                for (Map.Entry<String, Integer> ie : chestItemQtys.entrySet()) {
+                    ownerRes.itemQtys.merge(ie.getKey(), ie.getValue(), Integer::sum);
+                }
+                for (Map.Entry<String, Double> pe : chestItemPayouts.entrySet()) {
+                    ownerRes.itemPayouts.merge(pe.getKey(), pe.getValue(), (a, b) -> round2(a + b));
+                }
 
                 chestsProcessed++;
                 totalItemsSold += chestItems;
@@ -282,12 +293,28 @@ public final class GrandLandSellChestPlugin extends JavaPlugin implements Listen
                 continue;
             }
 
+            boolean reported = false;
+            for (Map.Entry<String, Integer> ie : res.itemQtys.entrySet()) {
+                String iName = ie.getKey();
+                int iQty = ie.getValue();
+                double iNet = round2(res.itemPayouts.getOrDefault(iName, 0.0));
+                double iGross = convenienceFee < 0.99 ? round2(iNet / (1.0 - convenienceFee)) : iNet;
+                double iFee = Math.max(0.0, round2(iGross - iNet));
+                if (recordActivityReport(
+                    uuid, res.ownerName, "sellchest", "sweep", "Auto-Sell Chest",
+                    iName, iQty, iNet, iGross, iFee,
+                    res.chests + " chest(s) · " + Math.round(convenienceFee * 100) + "% fee"
+                )) {
+                    reported = true;
+                }
+            }
+
             Player online = Bukkit.getPlayer(uuid);
             if (online != null && online.isOnline()) {
                 online.sendMessage(color("&8[&6Auto-Sell Chest&8] &aSold &e" + res.items
                     + " &aitem(s) from &e" + res.chests + " &achest(s) for &e"
                     + formatMoney(res.earned) + " &7(after " + Math.round(convenienceFee * 100) + "% fee)."));
-            } else {
+            } else if (!reported) {
                 PendingNotice notice = pendingNotices.computeIfAbsent(uuid, k -> new PendingNotice());
                 notice.earned = round2(notice.earned + res.earned);
                 notice.items += res.items;
@@ -927,11 +954,46 @@ public final class GrandLandSellChestPlugin extends JavaPlugin implements Listen
         int chests;
     }
 
+    private static String prettyMaterialName(Material mat) {
+        String[] parts = mat.name().toLowerCase(Locale.ROOT).split("_");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
+        }
+        return sb.toString();
+    }
+
+    private boolean recordActivityReport(
+        UUID playerUuid, String playerName, String source, String action,
+        String actorName, String itemName, int quantity, double amountDelta,
+        double grossAmount, double taxAmount, String details
+    ) {
+        try {
+            org.bukkit.plugin.Plugin p = Bukkit.getPluginManager().getPlugin("GrandLandReports");
+            if (p == null || !p.isEnabled()) return false;
+            java.lang.reflect.Method m = p.getClass().getMethod(
+                "record",
+                UUID.class, String.class, String.class, String.class,
+                String.class, String.class, int.class, double.class,
+                double.class, double.class, String.class
+            );
+            Object res = m.invoke(null, playerUuid, playerName, source, action,
+                actorName, itemName, quantity, amountDelta, grossAmount, taxAmount, details);
+            return Boolean.TRUE.equals(res);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static final class OwnerSweepResult {
         final String ownerName;
         double earned;
         int items;
         int chests;
+        final Map<String, Integer> itemQtys = new LinkedHashMap<>();
+        final Map<String, Double> itemPayouts = new LinkedHashMap<>();
 
         OwnerSweepResult(String ownerName) {
             this.ownerName = ownerName;
